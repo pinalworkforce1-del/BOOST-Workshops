@@ -5,6 +5,6 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
   apply: {kind: "youtube", id: "hq2rCQ4U360"},
   skills: {kind: "youtube", id: "FDwNk0fGBik"},
   money: {kind: "youtube", id: "qTUrYTrDaSk"},
-  discover: null,
+  discover: {kind: "youtube", id: "XkToROpCEFg"},
   ai: {kind: "youtube", id: "s5JwCiB6dR4"}
 });
