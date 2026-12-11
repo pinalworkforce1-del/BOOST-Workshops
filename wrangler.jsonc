@@ -1,0 +1,31 @@
+{
+  "name": "boost-workshops",
+  "main": "worker/guest-rosie.js",
+  "compatibility_date": "2026-12-11",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROSIE_QUOTA",
+        "class_name": "RosieQuota"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "guest-rosie-v1",
+      "new_sqlite_classes": [
+        "RosieQuota"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": false
+  }
+}
