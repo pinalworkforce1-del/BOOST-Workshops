@@ -19,15 +19,30 @@ function updateLabels(){
     "Guest AI is currently unavailable. Practice and prepare a prompt without sending your work to an AI service.");
 }
 function turnstile(){
-  if(window.turnstile?.render)return Promise.resolve(window.turnstile);
   if(scriptPromise)return scriptPromise;
+  if(window.turnstile?.render)return Promise.resolve(window.turnstile);
   scriptPromise=new Promise((resolve,reject)=>{
     const tag=document.createElement("script");
-    const timeout=setTimeout(()=>{tag.remove();reject(Error("Visitor verification could not load."));},12000);
-    tag.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    tag.async=true;tag.defer=true;
-    tag.onload=()=>{clearTimeout(timeout);window.turnstile?.ready?window.turnstile.ready(()=>resolve(window.turnstile)):reject(Error("Visitor verification unavailable."));};
-    tag.onerror=()=>{clearTimeout(timeout);tag.remove();reject(Error("Visitor verification unavailable."));};
+    const callbackName="guestRosieTurnstileLoaded";
+    const fail=message=>{
+      clearTimeout(timeout);
+      delete window[callbackName];
+      tag.remove();
+      reject(Error(message));
+    };
+    const timeout=setTimeout(()=>fail("Visitor verification could not load."),12000);
+    window[callbackName]=()=>{
+      if(typeof window.turnstile?.render!=="function"){
+        fail("Visitor verification unavailable.");
+        return;
+      }
+      clearTimeout(timeout);
+      delete window[callbackName];
+      resolve(window.turnstile);
+    };
+    tag.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload="+callbackName;
+    tag.async=true;
+    tag.onerror=()=>fail("Visitor verification unavailable.");
     document.head.append(tag);
   }).catch(e=>{scriptPromise=null;throw e});
   return scriptPromise;
