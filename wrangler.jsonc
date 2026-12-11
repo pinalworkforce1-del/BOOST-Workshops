@@ -27,5 +27,8 @@
   ],
   "observability": {
     "enabled": false
-  }
+  },
+  "keep_vars": true,
+  "workers_dev": true,
+  "preview_urls": false
 }
