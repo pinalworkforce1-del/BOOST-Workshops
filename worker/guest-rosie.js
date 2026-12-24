@@ -123,8 +123,81 @@ async function run(request,env,url){
     return json({answer:answer.slice(0,14000),incomplete:data.status==="incomplete",...sessionData});
   }catch{return json({error:"AI coaching is temporarily unavailable. You can still use the workshop."},503)}
 }
+
+// Separate opt-in workshop engagement. Turnstile verification and quota reuse,
+// with an isolated quota instance and a short-lived, payload-bound attestation.
+const ENGAGEMENT_ENDPOINT="https://dxcajwarqojvmbteroco.supabase.co/functions/v1/boost-workshop-engagement";
+const WORKSHOP_PUBLIC_HOST="workshops.boostpathways.org";
+const WORKSHOP_PUBLIC_ORIGIN="https://"+WORKSHOP_PUBLIC_HOST;
+const engagementReady=env=>!!(env.TURNSTILE_SITE_KEY&&env.TURNSTILE_SECRET_KEY&&env.ROSIE_QUOTA);
+const hexDigest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(s))),x=>x.toString(16).padStart(2,"0")).join("");
+const proofData=p=>enc.encode(JSON.stringify(["boost-workshop-registration-v1",p.nonce,p.ts,p.digest]));
+const isHex64=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+const isUuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+async function engagementBackend(body){
+ try{
+  const r=await fetch(ENGAGEMENT_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+  const data=await r.json();
+  if(!r.ok)return json({error:typeof data.error==="string"?data.error:"Workshop engagement unavailable",expired:data.expired===true},r.status>=400&&r.status<=599?r.status:503);
+  return json(data);
+ }catch{return json({error:"Workshop engagement is temporarily unavailable. You can continue privately."},503)}
+}
+async function engagement(request,env,url){
+ if(url.hostname!==WORKSHOP_PUBLIC_HOST)return json({error:"Workshop access host not authorized"},403);
+ const route=url.pathname.slice("/api/workshop-access/".length);
+ if(route==="status"){
+  if(request.method!=="GET")return json({error:"Not allowed"},405);
+  if(!engagementReady(env))return json({enabled:false});
+  const r=await engagementBackend({action:"status"});
+  let enabled=false;try{enabled=r.ok&&(await r.json()).enabled===true}catch{}
+  return json({enabled,siteKey:enabled?env.TURNSTILE_SITE_KEY:null});
+ }
+ if(request.method!=="POST")return json({error:"Not allowed"},405);
+ if(!engagementReady(env))return json({error:"Sharing is unavailable. Continue privately."},503);
+ if(!/^application\/json(?:;|$)/i.test(request.headers.get("Content-Type")||""))return json({error:"JSON required"},415);
+ let p;try{p=await bodyLimited(request)}catch{return json({error:"Invalid request"},400)}
+ if(!p||typeof p!=="object"||Array.isArray(p))return json({error:"Invalid request"},400);
+ if(route==="verify"){
+  // The database function uses this server-to-server verification route; no PII
+  // is present in the proof, and neither the secret nor the signature is disclosed.
+  const proof=p.proof;
+  if(!proof||!isUuid(proof.nonce)||!Number.isSafeInteger(proof.ts)||Math.abs(Date.now()-proof.ts)>120000||!isHex64(proof.digest)||typeof proof.sig!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(proof.sig))return json({valid:false},403);
+  try{
+   const valid=await crypto.subtle.verify("HMAC",await sessionKey(env),unb64url(proof.sig),proofData(proof));
+   return json({valid},valid?200:403);
+  }catch{return json({valid:false},403)}
+ }
+ if(request.headers.get("Origin")!==WORKSHOP_PUBLIC_ORIGIN)return json({error:"Origin not authorized"},403);
+ if(route==="register"){
+  const name=typeof p.name==="string"?p.name.trim():"",email=typeof p.email==="string"?p.email.trim().toLowerCase():"";
+  if(!name||name.length>100||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||p.area!=="pinal"||p.consent!==true||p.privacy_version!=="pinal-workshops-v1"||typeof p.token!=="string"||p.token.length<1||p.token.length>2048)return json({error:"Enter valid sharing details and complete visitor verification."},400);
+  const ip=request.headers.get("CF-Connecting-IP");if(!ip)return json({error:"Visitor verification unavailable"},403);
+  try{
+   const check=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",body:new URLSearchParams({secret:env.TURNSTILE_SECRET_KEY,response:p.token,remoteip:ip}),signal:AbortSignal.timeout(10000)});
+   const challenge=check.ok?await check.json():null;
+   if(!challenge?.success||challenge.hostname!==WORKSHOP_PUBLIC_HOST||challenge.action!=="workshop_access")return json({error:"Please complete visitor verification again."},403);
+   const key=await visitorKey(ip,env),stub=env.ROSIE_QUOTA.get(env.ROSIE_QUOTA.idFromName("workshop-access-v1"));
+   const q=await stub.fetch("https://quota.internal/reserve",{method:"POST",body:JSON.stringify({key})});
+   if(q.status===429)return json({error:"Sharing limit reached. You can continue privately."},429);
+   if(!q.ok||!(await q.json()).allowed)return json({error:"Sharing is temporarily unavailable."},503);
+   const proof={nonce:crypto.randomUUID(),ts:Date.now(),digest:await hexDigest(JSON.stringify([name,email,"pinal","pinal-workshops-v1"]))};
+   proof.sig=b64url(new Uint8Array(await crypto.subtle.sign("HMAC",await sessionKey(env),proofData(proof))));
+   return engagementBackend({action:"register",name,email,area:"pinal",consent:true,privacy_version:"pinal-workshops-v1",proof});
+  }catch{return json({error:"Visitor verification unavailable. Continue privately if needed."},503)}
+ }
+ if(route==="event"){
+  if(!["open","pulse","revoke"].includes(p.action)||!isHex64(p.session))return json({error:"Invalid visitor session"},401);
+  if(p.action!=="revoke"&&!isUuid(p.visit_id))return json({error:"Invalid visit"},400);
+  if(p.action==="open"&&(!WORKSHOPS.has(p.workshop)||p.workshop==="boost"))return json({error:"Invalid workshop"},400);
+  if(p.action==="pulse"&&(!Number.isInteger(p.seconds)||p.seconds<1||p.seconds>20))return json({error:"Invalid active time"},400);
+  return engagementBackend({action:p.action,session:p.session,visit_id:p.visit_id,workshop:p.workshop,seconds:p.seconds});
+ }
+ return json({error:"Not found"},404);
+}
+
 export default {async fetch(request,env){
   const url=new URL(request.url);
+  if(url.pathname.startsWith("/api/workshop-access/"))return engagement(request,env,url);
   if(url.pathname.startsWith("/api/")){
     const cross=url.hostname==="workshops.boostpathways.org"&&request.headers.get("Origin")===BOOST_ORIGIN&&["/api/public-rosie","/api/public-rosie/status"].includes(url.pathname);
     if(cross&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":BOOST_ORIGIN,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Access-Control-Max-Age":"600","Vary":"Origin","Cache-Control":"no-store"}});
