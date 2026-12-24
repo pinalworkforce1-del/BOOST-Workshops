@@ -12,3 +12,8 @@ Owner confirmed previous O*NET assessment/database and Lightcast public-use lice
 
 ## Release checks
 Validate all 30 O*NET illustrations, seven workshop activities and reports, desktop/mobile layout, career videos, and guest AI before public launch. Remove noindex only if desired after approval.
+
+## Public workshop welcome (Pinal)
+The workshop home URL now opens the welcome door once per browser tab; direct workshop hash links are preserved, and visitors can return to the welcome from the library header without losing in-page work. The door remembers only a private-browsing dismissal in sessionStorage. It sends no personal data or engagement events. Optional identified visitor tracking and Coach View engagement reporting remain pending approval of the data handling and retention policy. Existing Guest Rosie and video behavior are unchanged.
+
+Test the welcome logic with `node tests/workshop-welcome.test.cjs`.
