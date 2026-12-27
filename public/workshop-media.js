@@ -13,6 +13,8 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
 // Opt-in Pinal workshop welcome, separate from participant accounts.
 (function(){
   'use strict';
+  // Assigned mode uses the signed-in Pinal parent for progress, not community engagement.
+  if(window.opener && new URLSearchParams(location.search).get('assigned')==='1' && /^https:\/\/pinal\.boostpathways\.org(?:\/|$)/.test(document.referrer) && /\/(?:resume|interviews)-101(?:\.html)?$/.test(location.pathname))return;
   const KEY='boost-workshop-welcome-v2';
   const root=document.documentElement;
   const catalog={job:'48-Hour Job Search',career:'Navigating Your Career',apply:'Apply Smarter, Not More',skills:'Skills That Drive Your Career',money:'Money Skills Nobody Taught You',discover:'Discover Your Career',ai:'AI & You',resume:'Résumé 101',interviews:'Interviews 101'};
