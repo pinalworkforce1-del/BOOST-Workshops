@@ -16,6 +16,6 @@
   }catch(e){if(version===generation)status.textContent=e.message||'Rosie is temporarily unavailable. Copy the reviewed request to continue.'}
   finally{busy=false;update()}
  });
- if(window.GuestRosie)window.GuestRosie.refresh().then(enabled=>{if(!enabled)status.textContent='Rosie is currently unavailable. You can still prepare and copy your feedback request.';update()});else status.textContent='Rosie is currently unavailable.';
+ if(window.GuestRosie)window.GuestRosie.refresh().then(enabled=>{syncRecordingButtons();if(!enabled)status.textContent='Rosie is currently unavailable. You can still prepare and copy your feedback request.';update()});else status.textContent='Rosie is currently unavailable.';
  update();
 })();

@@ -1,7 +1,7 @@
 /* Guest Rosie: explicit first-turn consent, short-lived workshop conversation sessions; no automatic messages. */
 (() => {
 "use strict";
-const state={enabled:false,siteKey:null,busy:false};
+const state={enabled:false,siteKey:null,busy:false,transcriptionEnabled:false};
 let scriptPromise=null;
 const sessions=new Map();
 function hasSession(workshop){const s=sessions.get(workshop);if(s&&s.expires>Date.now())return true;sessions.delete(workshop);return false;}
@@ -19,8 +19,8 @@ function status(){
   return fetch("/api/public-rosie/status",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(5000)})
     .then(r=>r.ok?r.json():null).then(data=>{
       state.enabled=data?.enabled===true&&typeof data.siteKey==="string"&&data.siteKey.length>0;
-      state.siteKey=state.enabled?data.siteKey:null;updateLabels();return state.enabled;
-    }).catch(()=>{state.enabled=false;state.siteKey=null;updateLabels();return false;});
+      state.siteKey=state.enabled?data.siteKey:null;state.transcriptionEnabled=state.enabled&&data.transcriptionEnabled===true;updateLabels();return state.enabled;
+    }).catch(()=>{state.enabled=false;state.siteKey=null;state.transcriptionEnabled=false;updateLabels();return false;});
 }
 function updateLabels(){
   document.querySelectorAll(".rosie-mode").forEach(el=>el.textContent=state.enabled?"Guest AI available":"Offline practice");
@@ -81,8 +81,8 @@ async function request({workshop,mode="coach",prompt,conversation=false}){
       }
       document.body.append(dialog);
       const box=dialog.querySelector("#guest-prompt"),check=dialog.querySelector("#guest-consent-check"),send=dialog.querySelector("#guest-send"),cancel=dialog.querySelector("#guest-cancel"),msg=dialog.querySelector(".guest-status"),mount=dialog.querySelector("#guest-turnstile");
-      box.value=String(prompt||"").slice(0,6500);
-      if(String(prompt||"").length>6500)msg.textContent="The request exceeded the length limit and was shortened. Review it before sending.";
+      const limit=workshop==="interviews"?20000:6500;box.maxLength=limit;box.value=String(prompt||"").slice(0,limit);
+      if(String(prompt||"").length>limit)msg.textContent="The request exceeded the length limit and was shortened. Review it before sending.";
       let token="",widget=null,done=false,sending=false,api=null,controller=null;
       function sync(){send.disabled=sending||!token||!check.checked||!box.value.trim();}
       function finish(error,value){
@@ -116,6 +116,41 @@ async function request({workshop,mode="coach",prompt,conversation=false}){
     });
   }finally{state.busy=false;updateLabels()}
 }
-window.GuestRosie={get enabled(){return state.enabled},request,refresh:status,updateLabels,hasSession,clearSession};
+async function transcribe(audio){
+ if(state.busy)throw Error("Finish or close the current Rosie request first.");
+ if(!state.transcriptionEnabled)return null;
+ if(!(audio instanceof Blob)||!audio.size||audio.size>3*1024*1024)throw Error("Select a recording under 3 MB, or type your answer.");
+ state.busy=true;
+ try{return await new Promise((resolve,reject)=>{
+  const dialog=document.createElement("dialog");dialog.className="guest-consent";dialog.setAttribute("aria-labelledby","guest-audio-title");
+  dialog.innerHTML='<h2 id="guest-audio-title">Transcribe your response</h2><p>Rosie can convert this recording to text. Listen first and avoid sharing names, contact information, patient details, or confidential information. Your audio will be sent to OpenAI for transcription; BOOST does not save audio or transcripts to participant records. The AI provider may retain data under its API policies. You can cancel and type instead.</p><audio controls preload="metadata" style="width:100%"></audio><label><input type="checkbox"> I agree to send this recording for AI transcription and understand the transcript will replace the current answer text.</label><div class="guest-check"></div><p class="guest-status" role="status" aria-live="polite"></p><div class="actions"><button class="btn" type="button" data-cancel>Cancel</button><button class="btn primary" type="button" data-send disabled>Transcribe recording</button></div>';
+  document.body.append(dialog);
+  const playback=dialog.querySelector("audio"),url=URL.createObjectURL(audio);playback.src=url;
+  const check=dialog.querySelector("input"),send=dialog.querySelector("[data-send]"),cancel=dialog.querySelector("[data-cancel]"),msg=dialog.querySelector(".guest-status"),mount=dialog.querySelector(".guest-check");
+  let token="",widget=null,api=null,done=false,sending=false,controller=null;
+  function sync(){send.disabled=done||sending||!check.checked||!token}
+  function finish(error,value){
+   if(done)return;done=true;controller?.abort();playback.pause();URL.revokeObjectURL(url);
+   if(widget!==null)try{api?.remove(widget)}catch{}
+   dialog.close();dialog.remove();if(error)reject(error);else resolve(value)
+  }
+  check.onchange=sync;cancel.onclick=()=>finish(null,null);
+  dialog.addEventListener("cancel",e=>{e.preventDefault();finish(null,null)});
+  send.onclick=async()=>{
+   if(send.disabled)return;sending=true;sync();playback.pause();check.disabled=true;msg.textContent="Transcribing your response…";
+   controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),60000);
+   try{
+    const r=await fetch("/api/public-rosie/transcribe",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":audio.type||"audio/webm","X-Rosie-Token":token,"X-Rosie-Consent":"true"},body:audio,signal:controller.signal});
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok||typeof data.transcript!=="string"||!data.transcript.trim())throw Error(data.error||"Transcription unavailable.");
+    finish(null,data);
+   }catch(e){if(!done){sending=false;check.disabled=false;check.checked=false;token="";msg.textContent=e.name==="AbortError"?"Request timed out. Try again or cancel.":e.message;try{api?.reset(widget)}catch{}sync()}}
+   finally{clearTimeout(timeout)}
+  };
+  try{dialog.showModal()}catch(e){finish(e);return}
+  turnstile().then(ts=>{if(done)return;api=ts;widget=ts.render(mount,{sitekey:state.siteKey,action:"guest_rosie_audio",theme:"dark",callback:t=>{if(!done){token=t;sync()}},"expired-callback":()=>{token="";sync();msg.textContent="Visitor check expired. Please verify again."},"error-callback":()=>{token="";sync();msg.textContent="Visitor check failed. Cancel and try again."}})}).catch(e=>{if(!done)msg.textContent=e.message+" You can cancel and type instead."});
+ })}finally{state.busy=false;updateLabels()}
+}
+window.GuestRosie={get enabled(){return state.enabled},get transcriptionEnabled(){return state.transcriptionEnabled},transcribe,request,refresh:status,updateLabels,hasSession,clearSession};
 status();
 })();
