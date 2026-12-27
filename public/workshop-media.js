@@ -15,7 +15,7 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
   'use strict';
   const KEY='boost-workshop-welcome-v2';
   const root=document.documentElement;
-  const catalog={job:'48-Hour Job Search',career:'Navigating Your Career',apply:'Apply Smarter, Not More',skills:'Skills That Drive Your Career',money:'Money Skills Nobody Taught You',discover:'Discover Your Career',ai:'AI & You',resume:'Résumé 101'};
+  const catalog={job:'48-Hour Job Search',career:'Navigating Your Career',apply:'Apply Smarter, Not More',skills:'Skills That Drive Your Career',money:'Money Skills Nobody Taught You',discover:'Discover Your Career',ai:'AI & You',resume:'Résumé 101',interviews:'Interviews 101'};
   const previews=[
     {id:'job',desc:'Build a focused two-day job search plan, from positioning yourself to outreach and follow-up.',take:'A 48-hour action plan and elevator pitch'},
     {id:'career',desc:'Connect the life you want to your strengths, transferable skills and career possibilities.',take:'A personal career roadmap'},
@@ -24,7 +24,8 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
     {id:'money',desc:'Understand paychecks, spending, saving and credit through practical activities.',take:'A 30-day financial habits plan'},
     {id:'discover',desc:'Explore your interests with O*NET and discover local careers, earnings and opportunities.',take:'A personal career snapshot'},
     {id:'ai',desc:'Learn to use AI effectively and responsibly, with hands-on résumé and interview practice.',take:'An AI starter guide'},
-    {id:'resume',desc:'Learn to organize, target and strengthen your résumé with seven interactive lessons, short optional videos and Rosie AI writing practice.',take:'A targeted résumé action plan'}
+    {id:'resume',desc:'Learn to organize, target and strengthen your résumé with seven interactive lessons, short optional videos and Rosie AI writing practice.',take:'A targeted résumé action plan'},
+    {id:'interviews',desc:'Learn how interviews work, prepare STAR stories and practice six recorded questions tailored to your career area.',take:'An interview preparation plan and optional Rosie feedback'}
   ];
   const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function previewMarkup(){return previews.map(w=>{
@@ -35,7 +36,7 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
     for(const w of previews){
       const card=get('boostPreview-'+w.id),front=get('boostPreviewFront-'+w.id),back=get('boostPreviewBack-'+w.id),art=get('boostPreviewArt-'+w.id);
       const poster=document.querySelector('#video-'+w.id+' .video-poster img');
-      if(art&&(poster?.getAttribute('src')||document.body.dataset?.resumeWorkshop==='true'||w.id==='resume')){const img=document.createElement('img');img.src=poster?.getAttribute('src')||(w.id==='resume'?'/assets/resume101/hero.png':'/assets/workshop-previews/'+w.id+'.jpg');img.alt='';img.decoding='async';art.append(img);}
+      if(art&&(poster?.getAttribute('src')||document.body.dataset?.resumeWorkshop==='true'||document.body.dataset?.interviewWorkshop==='true'||['resume','interviews'].includes(w.id))){const img=document.createElement('img');img.src=poster?.getAttribute('src')||(w.id==='resume'?'/assets/resume101/hero.png':w.id==='interviews'?'/assets/interview101/hero.png':'/assets/workshop-previews/'+w.id+'.jpg');img.alt='';img.decoding='async';art.append(img);}
       let flipped=false;
       card.addEventListener('click',()=>{
         flipped=!flipped;
@@ -148,7 +149,7 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
     serial=task;return task;
   }
   function trackingAllowed(){return validSession(shared)&&door?.hidden===true;}
-  function activeWorkshop(){const slug=document.querySelector('[data-nav][aria-current="true"]')?.dataset?.nav;return catalog[slug]&&(slug!=='resume'||document.body.dataset?.resumeWorkshop==='true')?slug:null;}
+  function activeWorkshop(){const slug=document.querySelector('[data-nav][aria-current="true"]')?.dataset?.nav;return catalog[slug]&&(slug!=='resume'||document.body.dataset?.resumeWorkshop==='true')&&(slug!=='interviews'||document.body.dataset?.interviewWorkshop==='true')?slug:null;}
   function openVisit(v){if(!v||v.sending||v.ready)return;v.sending=true;queuedEvent(v.token,{action:'open',visit_id:v.id,workshop:v.slug}).then(r=>{v.sending=false;v.ready=r.status===200&&r.ok===true;if(currentVisit===v&&shared?.session===v.token)setIndicator(v.ready?'Sharing enabled • Pinal County':'Sharing temporarily paused');});}
   function syncWorkshop(){
     if(!trackingAllowed())return;
@@ -199,7 +200,7 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
     remember();dismissed=true;root.removeAttribute('data-boost-workshop-door');door.hidden=true;document.title=originalTitle;
     resetForm();setIndicator(validSession(shared)?'Sharing enabled • Pinal County':'');
     lastInteraction=Date.now();lastTick=lastInteraction;stopTracking();syncWorkshop();
-    window.scrollTo(0,0);if(location.hash==='#resume'&&document.body.dataset?.resumeWorkshop!=='true'){window.location.replace('/resume-101.html');return;}const target=document.querySelector('.shell .hero h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true})}
+    window.scrollTo(0,0);if(location.hash==='#resume'&&document.body.dataset?.resumeWorkshop!=='true'){window.location.replace('/resume-101.html');return;}if(location.hash==='#interviews'&&document.body.dataset?.interviewWorkshop!=='true'){window.location.replace('/interviews-101.html');return;}const target=document.querySelector('.shell .hero h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true})}
   }
   async function loadStatus(version){
     loading.hidden=false;loading.textContent='Checking optional visitor sharing…';
@@ -210,7 +211,7 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
     if(!validSession(shared)){form.hidden=!siteKey;resetForm();}
   }
   function openDoor(){
-    if(document.body.dataset?.resumeWorkshop==='true')document.querySelectorAll('video').forEach(v=>v.pause());
+    if(document.body.dataset?.resumeWorkshop==='true'||document.body.dataset?.interviewWorkshop==='true')document.querySelectorAll('video,audio').forEach(v=>v.pause());
     stopTracking();door.hidden=false;root.setAttribute('data-boost-workshop-door','open');document.title='Welcome to BOOST Workshops';window.scrollTo(0,0);
     if(shared&&!validSession(shared))clearSharing(false);
     const already=validSession(shared);form.hidden=already||!siteKey;resumeBox.hidden=!already;privateBtn.disabled=false;loading.hidden=already;resetForm();
