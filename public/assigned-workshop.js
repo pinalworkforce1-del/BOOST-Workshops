@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const PARENT='https://pinal.boostpathways.org',workshop=location.pathname.includes('resume-101')?'resume':location.pathname.includes('interviews-101')?'interviews':location.pathname.includes('soft-skills-101')?'soft-skills':null;
+const PARENT=new URLSearchParams(location.search).get('area')==='northern'?'https://northern.boostpathways.org':'https://pinal.boostpathways.org',workshop=location.pathname.includes('resume-101')?'resume':location.pathname.includes('interviews-101')?'interviews':location.pathname.includes('soft-skills-101')?'soft-skills':null;
 if(!workshop||!window.opener||new URLSearchParams(location.search).get('assigned')!=='1')return;
 const total=workshop==='resume'?7:workshop==='interviews'?8:7,max=(1<<total)-1;
 let connected=false,mask=0,completed=false,finishPending=false,banner,status,finish,interaction=Date.now(),readyTimer=null;
