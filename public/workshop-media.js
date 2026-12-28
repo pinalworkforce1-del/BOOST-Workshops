@@ -129,7 +129,10 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
     '.bwd-sharing-indicator{font:700 11px Arial,Helvetica,sans-serif;color:#a4dfb0;background:#143a39;border:1px solid #456e61;border-radius:6px;padding:7px 9px;white-space:normal}';
   document.head.appendChild(style);
   const SKEY='boost-workshop-engagement-session-v1';
-  const PRIVACY='pinal-workshops-v1';
+  const AREA_CODE=new URLSearchParams(location.search).get('area')==='northern'?'northern':'pinal';
+  const AREA_LABEL=AREA_CODE==='northern'?'Northern Arizona':'Pinal County';
+  const PRIVACY=AREA_CODE+'-workshops-v1';
+  const sharingLabel='Sharing enabled • '+AREA_LABEL;
   const get=id=>document.getElementById(id);
   const validSession=s=>s&&typeof s.session==='string'&&/^[a-f0-9]{64}$/.test(s.session)&&Date.parse(s.expires_at)>Date.now();
   let shared=null;
@@ -201,7 +204,7 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
   function closeDoor(mode){
     if(mode==='private')clearSharing(true);
     remember();dismissed=true;root.removeAttribute('data-boost-workshop-door');door.hidden=true;document.title=originalTitle;
-    resetForm();setIndicator(validSession(shared)?'Sharing enabled • Pinal County':'');
+    resetForm();setIndicator(validSession(shared)?sharingLabel:'');
     lastInteraction=Date.now();lastTick=lastInteraction;stopTracking();syncWorkshop();
     window.scrollTo(0,0);if(location.hash==='#resume'&&document.body.dataset?.resumeWorkshop!=='true'){window.location.replace('/resume-101.html');return;}if(location.hash==='#interviews'&&document.body.dataset?.interviewWorkshop!=='true'){window.location.replace('/interviews-101.html');return;}const target=document.querySelector('.shell .hero h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true})}
   }
@@ -226,7 +229,7 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
     const nameValue=name.value.trim(),emailValue=email.value.trim().toLowerCase();if(!nameValue){msg.textContent='Enter your full name.';return;}
     busy=true;msg.textContent='Opening workshops…';updateSubmit();
     try{
-      const r=await api('register',{name:nameValue,email:emailValue,area:'pinal',consent:true,privacy_version:PRIVACY,token:challenge});
+      const r=await api('register',{name:nameValue,email:emailValue,area:AREA_CODE,consent:true,privacy_version:PRIVACY,token:challenge});
       if(r.status!==200||!validSession(r))throw Error(r.error||'Sharing could not be enabled. Continue privately if needed.');
       saveSession({session:r.session,expires_at:r.expires_at});busy=false;updateSubmit();closeDoor('shared');
     }catch(e){msg.textContent=e.message;challenge='';if(widget!==null)try{window.turnstile?.reset(widget)}catch(_){};busy=false;updateSubmit()}
@@ -240,7 +243,7 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
       privateBtn.onclick=()=>closeDoor('private');resumeBtn.onclick=()=>closeDoor('shared');form.addEventListener('submit',share);consent.addEventListener('change',()=>{mountChallenge();updateSubmit()});
       const header=document.querySelector('.shell .top');
       if(header){indicator=document.createElement('span');indicator.className='bwd-sharing-indicator';indicator.hidden=true;indicator.setAttribute('role','status');header.append(indicator);returnButton=document.createElement('button');returnButton.className='bwd-return';returnButton.type='button';returnButton.textContent='Workshop welcome';returnButton.addEventListener('click',openDoor);header.append(returnButton);}
-      if(!dismissed)openDoor();else if(validSession(shared)){setIndicator('Sharing enabled • Pinal County');syncWorkshop();}
+      if(!dismissed)openDoor();else if(validSession(shared)){setIndicator(sharingLabel);syncWorkshop();}
       window.addEventListener('hashchange',()=>{if(door.hidden)queueMicrotask(syncWorkshop)});
       document.addEventListener('click',e=>{if(e.target.closest?.('[data-nav]'))queueMicrotask(syncWorkshop)});
       for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{if(door.hidden)lastInteraction=Date.now()},{passive:true,capture:true});
