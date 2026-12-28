@@ -19,16 +19,16 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
   const root=document.documentElement;
   const catalog={job:'48-Hour Job Search',career:'Navigating Your Career',apply:'Apply Smarter, Not More',skills:'Skills That Drive Your Career',money:'Money Skills Nobody Taught You',discover:'Discover Your Career',ai:'AI & You',resume:'Résumé 101',interviews:'Interviews 101','soft-skills':'Soft Skills 101'};
   const previews=[
+    {id:'resume',desc:'Learn to organize, target and strengthen your résumé with seven interactive lessons, short optional videos and Rosie AI writing practice.',take:'A targeted résumé action plan'},
+    {id:'interviews',desc:'Learn how interviews work, prepare STAR stories and practice six recorded questions tailored to your career area.',take:'An interview preparation plan and optional Rosie feedback'},
+    {id:'soft-skills',desc:'Understand the workplace behaviors that build trust, teamwork, adaptability and career growth.',take:'A soft-skill reflection and one-week growth plan'},
     {id:'job',desc:'Build a focused two-day job search plan, from positioning yourself to outreach and follow-up.',take:'A 48-hour action plan and elevator pitch'},
     {id:'career',desc:'Connect the life you want to your strengths, transferable skills and career possibilities.',take:'A personal career roadmap'},
     {id:'apply',desc:'Choose jobs that fit, communicate your experience and strengthen your résumé.',take:'A targeted résumé bullet and application plan'},
     {id:'skills',desc:'Practice the everyday skills that help you get hired, stay employed and grow.',take:'A seven-day skill practice commitment'},
     {id:'money',desc:'Understand paychecks, spending, saving and credit through practical activities.',take:'A 30-day financial habits plan'},
     {id:'discover',desc:'Explore your interests with O*NET and discover local careers, earnings and opportunities.',take:'A personal career snapshot'},
-    {id:'ai',desc:'Learn to use AI effectively and responsibly, with hands-on résumé and interview practice.',take:'An AI starter guide'},
-    {id:'resume',desc:'Learn to organize, target and strengthen your résumé with seven interactive lessons, short optional videos and Rosie AI writing practice.',take:'A targeted résumé action plan'},
-    {id:'interviews',desc:'Learn how interviews work, prepare STAR stories and practice six recorded questions tailored to your career area.',take:'An interview preparation plan and optional Rosie feedback'},
-    {id:'soft-skills',desc:'Understand the workplace behaviors that build trust, teamwork, adaptability and career growth.',take:'A soft-skill reflection and one-week growth plan'}
+    {id:'ai',desc:'Learn to use AI effectively and responsibly, with hands-on résumé and interview practice.',take:'An AI starter guide'}
   ];
   const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function previewMarkup(){return previews.map(w=>{
@@ -39,7 +39,7 @@ window.BOOST_WORKSHOP_MEDIA = Object.freeze({
     for(const w of previews){
       const card=get('boostPreview-'+w.id),front=get('boostPreviewFront-'+w.id),back=get('boostPreviewBack-'+w.id),art=get('boostPreviewArt-'+w.id);
       const poster=document.querySelector('#video-'+w.id+' .video-poster img');
-      if(art&&(poster?.getAttribute('src')||document.body.dataset?.resumeWorkshop==='true'||document.body.dataset?.interviewWorkshop==='true'||['resume','interviews','soft-skills'].includes(w.id))){const img=document.createElement('img');img.src=poster?.getAttribute('src')||(w.id==='resume'?'/assets/resume101/hero.png':w.id==='interviews'?'/assets/interview101/hero.png':w.id==='soft-skills'?'/assets/workshop-previews/soft-skills.jpg':'/assets/workshop-previews/'+w.id+'.jpg');img.alt='';img.decoding='async';art.append(img);}
+      if(art&&(poster?.getAttribute('src')||document.body.dataset?.resumeWorkshop==='true'||document.body.dataset?.interviewWorkshop==='true'||['resume','interviews','soft-skills'].includes(w.id))){const img=document.createElement('img');img.src=poster?.getAttribute('src')||(w.id==='resume'?'/assets/resume101/hero.png':w.id==='interviews'?'/assets/interview101/hero.png':w.id==='soft-skills'?'/assets/workshop-previews/soft-skills.webp':'/assets/workshop-previews/'+w.id+'.jpg');img.alt='';img.decoding='async';art.append(img);}
       let flipped=false;
       card.addEventListener('click',()=>{
         flipped=!flipped;
